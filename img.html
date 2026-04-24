@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>미디어 통합 검색 — Pixabay + Pexels</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --surface2: #242424;
+    --border: #2e2e2e;
+    --border2: #3a3a3a;
+    --text: #f0f0f0;
+    --text2: #999;
+    --text3: #555;
+    --accent: #4ade80;
+    --accent2: #22c55e;
+    --blue: #60a5fa;
+    --red: #f87171;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  body {
+    font-family: 'Pretendard', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.5;
+  }
+
+  /* ── 헤더 ── */
+  header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(15,15,15,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex; align-items: center; gap: 16px; height: 60px;
+  }
+  .logo { font-size: 15px; font-weight: 700; color: var(--text); letter-spacing: -0.02em; white-space: nowrap; }
+  .logo span { color: var(--accent); }
+
+  .search-bar {
+    flex: 1; display: flex; align-items: center;
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 8px; overflow: hidden;
+    max-width: 600px;
+  }
+  .search-bar input {
+    flex: 1; height: 38px; padding: 0 14px;
+    background: transparent; border: none; outline: none;
+    color: var(--text); font-size: 14px; font-family: inherit;
+  }
+  .search-bar input::placeholder { color: var(--text3); }
+  .search-bar button {
+    height: 38px; padding: 0 16px;
+    background: var(--accent); border: none;
+    color: #000; font-size: 13px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+    transition: background 0.15s;
+  }
+  .search-bar button:hover { background: var(--accent2); }
+
+  .header-right { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .settings-btn {
+    height: 36px; padding: 0 14px; border-radius: var(--radius-sm);
+    background: var(--surface); border: 1px solid var(--border2);
+    color: var(--text2); font-size: 13px; cursor: pointer;
+    display: flex; align-items: center; gap: 6px; white-space: nowrap;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .settings-btn:hover { border-color: var(--border2); color: var(--text); }
+  .key-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); flex-shrink: 0; }
+  .key-dot.on { background: var(--accent); }
+
+  /* ── 사이드 패널 (API 설정) ── */
+  .overlay {
+    display: none; position: fixed; inset: 0; z-index: 200;
+    background: rgba(0,0,0,0.6); backdrop-filter: blur(4px);
+  }
+  .overlay.show { display: block; }
+  .panel {
+    position: fixed; top: 0; right: -360px; bottom: 0; width: 340px; z-index: 201;
+    background: var(--surface); border-left: 1px solid var(--border2);
+    padding: 24px; overflow-y: auto;
+    transition: right 0.28s cubic-bezier(0.4,0,0.2,1);
+  }
+  .panel.show { right: 0; }
+  .panel-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+  .panel-sub { font-size: 13px; color: var(--text2); margin-bottom: 24px; line-height: 1.5; }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 6px; letter-spacing: 0.03em; }
+  .field-row { display: flex; gap: 6px; }
+  .field input {
+    flex: 1; height: 38px; padding: 0 12px;
+    background: var(--bg); border: 1px solid var(--border2);
+    border-radius: var(--radius-sm); color: var(--text);
+    font-size: 13px; font-family: 'Courier New', monospace; outline: none;
+    transition: border-color 0.15s;
+  }
+  .field input:focus { border-color: var(--accent); }
+  .toggle-vis {
+    width: 38px; height: 38px; border-radius: var(--radius-sm);
+    background: var(--bg); border: 1px solid var(--border2);
+    color: var(--text2); cursor: pointer; font-size: 14px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .save-btn {
+    width: 100%; height: 40px; border-radius: var(--radius-sm);
+    background: var(--accent); border: none;
+    color: #000; font-size: 14px; font-weight: 600;
+    cursor: pointer; margin-top: 8px;
+    transition: background 0.15s;
+  }
+  .save-btn:hover { background: var(--accent2); }
+  .clear-btn {
+    width: 100%; height: 36px; border-radius: var(--radius-sm);
+    background: transparent; border: 1px solid var(--border2);
+    color: var(--text2); font-size: 13px; cursor: pointer; margin-top: 8px;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .clear-btn:hover { color: var(--red); border-color: var(--red); }
+  .api-link { font-size: 12px; color: var(--blue); text-decoration: none; display: block; margin-top: 4px; }
+  .api-link:hover { text-decoration: underline; }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--accent); color: #000; font-size: 13px; font-weight: 600;
+    padding: 10px 20px; border-radius: 20px; opacity: 0;
+    transition: opacity 0.2s, transform 0.2s; pointer-events: none; z-index: 300;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ── 필터 바 ── */
+  .filter-bar {
+    padding: 12px 24px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .chip {
+    height: 30px; padding: 0 14px; border-radius: 15px;
+    background: transparent; border: 1px solid var(--border2);
+    color: var(--text2); font-size: 13px; cursor: pointer;
+    display: flex; align-items: center; gap: 5px;
+    transition: all 0.15s; white-space: nowrap;
+  }
+  .chip.active { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 600; }
+  .chip:hover:not(.active) { border-color: var(--border2); color: var(--text); }
+  .sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+  .sort-select {
+    height: 30px; padding: 0 10px;
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: var(--radius-sm); color: var(--text2);
+    font-size: 13px; cursor: pointer; outline: none; margin-left: auto;
+  }
+
+  /* ── 메인 ── */
+  main { padding: 20px 24px; }
+
+  .status-bar {
+    font-size: 13px; color: var(--text2); margin-bottom: 16px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .status-bar .cnt { color: var(--text); font-weight: 600; }
+  .source-pill {
+    font-size: 11px; padding: 2px 8px; border-radius: 4px; font-weight: 600;
+  }
+  .src-px { background: #0f4e35; color: #4ade80; }
+  .src-pe { background: #05a081; color: #fff; }
+
+  /* ── 갤러리 ── */
+  .gallery {
+    columns: 4; gap: 10px;
+  }
+  @media (max-width: 1100px) { .gallery { columns: 3; } }
+  @media (max-width: 750px) { .gallery { columns: 2; } }
+  @media (max-width: 480px) { .gallery { columns: 1; } }
+
+  .item {
+    break-inside: avoid; margin-bottom: 10px;
+    border-radius: var(--radius); overflow: hidden;
+    position: relative; cursor: pointer;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    transition: transform 0.18s, border-color 0.18s;
+  }
+  .item:hover { transform: translateY(-2px); border-color: var(--border2); }
+  .item img { width: 100%; display: block; object-fit: cover; min-height: 60px; }
+  .item-overlay {
+    position: absolute; inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,0.75) 0%, transparent 50%);
+    opacity: 0; transition: opacity 0.2s;
+    display: flex; flex-direction: column; justify-content: flex-end; padding: 12px;
+  }
+  .item:hover .item-overlay { opacity: 1; }
+  .item-author { font-size: 12px; color: rgba(255,255,255,0.9); font-weight: 500; }
+  .item-tags { font-size: 11px; color: rgba(255,255,255,0.6); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+  .open-link {
+    font-size: 11px; color: #fff;
+    background: rgba(255,255,255,0.18); border: none;
+    border-radius: 4px; padding: 4px 10px; cursor: pointer;
+    text-decoration: none; display: inline-block;
+    transition: background 0.15s;
+  }
+  .open-link:hover { background: rgba(255,255,255,0.3); }
+  .likes { font-size: 11px; color: rgba(255,255,255,0.6); }
+
+  .badge {
+    position: absolute; top: 8px; left: 8px;
+    font-size: 10px; font-weight: 700; padding: 2px 7px;
+    border-radius: 4px; letter-spacing: 0.04em;
+  }
+  .b-pixabay { background: #4ade80; color: #000; }
+  .b-pexels { background: #05a081; color: #fff; }
+  .badge-vid {
+    position: absolute; top: 8px; right: 8px;
+    font-size: 10px; font-weight: 700; padding: 2px 7px;
+    border-radius: 4px; background: #60a5fa; color: #000;
+    letter-spacing: 0.04em;
+  }
+  .play-wrap {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .play-btn {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: rgba(255,255,255,0.85);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity 0.2s;
+  }
+  .item:hover .play-btn { opacity: 1; }
+  .play-tri {
+    width: 0; height: 0;
+    border-top: 8px solid transparent;
+    border-bottom: 8px solid transparent;
+    border-left: 14px solid #185FA5;
+    margin-left: 3px;
+  }
+
+  /* ── 비디오 hover 재생 ── */
+  .item video {
+    width: 100%; display: block; object-fit: cover;
+    position: absolute; inset: 0; height: 100%;
+    opacity: 0; transition: opacity 0.25s;
+    background: #000;
+  }
+  .item.playing video { opacity: 1; }
+  .item.playing .play-wrap { display: none; }
+  .item.playing img { opacity: 0; }
+  .item img { transition: opacity 0.25s; }
+
+  /* ── 다운로드 버튼 ── */
+  .dl-btn {
+    font-size: 11px; color: #000;
+    background: var(--accent); border: none;
+    border-radius: 4px; padding: 4px 10px; cursor: pointer;
+    font-weight: 600; white-space: nowrap;
+    transition: background 0.15s;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .dl-btn:hover { background: var(--accent2); }
+  .dl-btn.loading { opacity: 0.6; cursor: wait; }
+
+  /* ── 스켈레톤 ── */
+  .skel {
+    break-inside: avoid; margin-bottom: 10px;
+    border-radius: var(--radius); background: var(--surface);
+    animation: pulse 1.3s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* ── 빈 상태 / 에러 ── */
+  .empty {
+    text-align: center; padding: 80px 20px;
+    color: var(--text3); font-size: 15px;
+  }
+  .empty .icon { font-size: 48px; margin-bottom: 16px; }
+  .empty p { margin-top: 8px; font-size: 13px; }
+  .error-bar {
+    background: #2a1111; border: 1px solid #5a2020;
+    border-radius: var(--radius-sm); padding: 10px 16px;
+    color: var(--red); font-size: 13px; margin-bottom: 16px;
+  }
+
+  /* ── 더 보기 ── */
+  .load-more {
+    display: block; margin: 24px auto 0;
+    height: 40px; padding: 0 32px;
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 20px; color: var(--text2); font-size: 14px; cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .load-more:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── 라이트모드 ── */
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f5f5f3;
+      --surface: #ffffff;
+      --surface2: #f0f0ee;
+      --border: #e0e0dc;
+      --border2: #d0d0cb;
+      --text: #111;
+      --text2: #666;
+      --text3: #aaa;
+    }
+    .sort-select { background: #fff; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">미디어<span>검색</span></div>
+  <div class="search-bar">
+    <input type="text" id="q" placeholder="검색어 입력 (예: 자연, 도시, 음식, nature...)" />
+    <button onclick="doSearch()">검색</button>
+  </div>
+  <div class="header-right">
+    <button class="settings-btn" onclick="togglePanel()">
+      <span class="key-dot" id="keyDot"></span>
+      API 설정
+    </button>
+  </div>
+</header>
+
+<div class="filter-bar">
+  <button class="chip active" onclick="setType('all',this)">전체</button>
+  <button class="chip" onclick="setType('photo',this)">📷 사진</button>
+  <button class="chip" onclick="setType('video',this)">🎬 동영상</button>
+  <div class="sep"></div>
+  <button class="chip active" id="oriAll" onclick="setOri('all',this)">방향 전체</button>
+  <button class="chip" id="oriH" onclick="setOri('horizontal',this)">⬛ 수평</button>
+  <button class="chip" id="oriV" onclick="setOri('vertical',this)">▮ 수직</button>
+  <div class="sep"></div>
+  <button class="chip active" id="srcBoth" onclick="setSrc('both',this)">Pixabay + Pexels</button>
+  <button class="chip" id="srcPix" onclick="setSrc('pixabay',this)">Pixabay만</button>
+  <button class="chip" id="srcPex" onclick="setSrc('pexels',this)">Pexels만</button>
+  <select class="sort-select" id="sortSel" onchange="sortOrder=this.value">
+    <option value="popular">인기순</option>
+    <option value="latest">최신순</option>
+  </select>
+</div>
+
+<!-- API 설정 패널 -->
+<div class="overlay" id="overlay" onclick="togglePanel()"></div>
+<div class="panel" id="panel">
+  <div class="panel-title">🔑 API 키 설정</div>
+  <p class="panel-sub">키는 이 기기 브라우저에만 저장되며 외부로 전송되지 않습니다.</p>
+
+  <div class="field">
+    <label>PIXABAY API 키</label>
+    <div class="field-row">
+      <input type="password" id="pixKey" placeholder="Pixabay API Key" />
+      <button class="toggle-vis" onclick="toggleVis('pixKey',this)">👁</button>
+    </div>
+    <a class="api-link" href="https://pixabay.com/api/docs/" target="_blank">→ 무료 키 발급 (pixabay.com)</a>
+  </div>
+
+  <div class="field">
+    <label>PEXELS API 키</label>
+    <div class="field-row">
+      <input type="password" id="pexKey" placeholder="Pexels API Key" />
+      <button class="toggle-vis" onclick="toggleVis('pexKey',this)">👁</button>
+    </div>
+    <a class="api-link" href="https://www.pexels.com/api/" target="_blank">→ 무료 키 발급 (pexels.com)</a>
+  </div>
+
+  <button class="save-btn" onclick="saveKeys()">💾 저장하기</button>
+  <button class="clear-btn" onclick="clearKeys()">키 삭제</button>
+
+  <hr class="divider">
+  <div style="font-size:12px; color:var(--text2); line-height:1.7;">
+    <b style="color:var(--text)">사용 방법</b><br>
+    1. API 키를 입력하고 저장<br>
+    2. 검색어 입력 후 검색 버튼<br>
+    3. 필터로 사진/동영상 선택<br>
+    4. 이미지 hover → 원본 열기<br><br>
+    두 키 중 하나만 있어도 동작합니다.
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<main>
+  <div id="errorBox" class="error-bar" style="display:none"></div>
+  <div id="statusBar" class="status-bar" style="display:none"></div>
+  <div id="gallery" class="gallery"></div>
+  <div id="emptyState" class="empty">
+    <div class="icon">🔍</div>
+    <div>검색어를 입력하고 검색하세요</div>
+    <p>Pixabay와 Pexels의 무료 이미지·동영상을 한번에 검색합니다</p>
+  </div>
+  <button class="load-more" id="loadMoreBtn" style="display:none" onclick="loadMore()">더 보기</button>
+</main>
+
+<script>
+let mediaType = 'all';
+let sourceFilter = 'both';
+let sortOrder = 'popular';
+let oriFilter = 'all';
+let allResults = [];
+let page = 1;
+let lastQuery = '';
+
+// ── 초기화 ──
+window.addEventListener('DOMContentLoaded', () => {
+  const pk = localStorage.getItem('pixabay_key') || '';
+  const pe = localStorage.getItem('pexels_key') || '';
+  document.getElementById('pixKey').value = pk;
+  document.getElementById('pexKey').value = pe;
+  updateKeyDot();
+  document.getElementById('q').addEventListener('keydown', e => { if(e.key==='Enter') doSearch(); });
+});
+
+function updateKeyDot() {
+  const pk = localStorage.getItem('pixabay_key');
+  const pe = localStorage.getItem('pexels_key');
+  document.getElementById('keyDot').className = 'key-dot' + ((pk||pe) ? ' on' : '');
+}
+
+// ── 패널 ──
+function togglePanel() {
+  document.getElementById('overlay').classList.toggle('show');
+  document.getElementById('panel').classList.toggle('show');
+}
+function toggleVis(id, btn) {
+  const el = document.getElementById(id);
+  el.type = el.type === 'password' ? 'text' : 'password';
+  btn.textContent = el.type === 'password' ? '👁' : '🙈';
+}
+function saveKeys() {
+  const pk = document.getElementById('pixKey').value.trim();
+  const pe = document.getElementById('pexKey').value.trim();
+  if(pk) localStorage.setItem('pixabay_key', pk);
+  else localStorage.removeItem('pixabay_key');
+  if(pe) localStorage.setItem('pexels_key', pe);
+  else localStorage.removeItem('pexels_key');
+  updateKeyDot();
+  showToast('✅ API 키가 저장되었습니다');
+  setTimeout(togglePanel, 800);
+}
+function clearKeys() {
+  if(!confirm('저장된 API 키를 모두 삭제할까요?')) return;
+  localStorage.removeItem('pixabay_key');
+  localStorage.removeItem('pexels_key');
+  document.getElementById('pixKey').value = '';
+  document.getElementById('pexKey').value = '';
+  updateKeyDot();
+  showToast('🗑 키가 삭제되었습니다');
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── 필터 ──
+function setType(t, el) {
+  mediaType = t;
+  document.querySelectorAll('.filter-bar .chip').forEach(c => {
+    if(['전체','📷 사진','🎬 동영상'].includes(c.textContent)) c.classList.remove('active');
+  });
+  el.classList.add('active');
+}
+function setSrc(s, el) {
+  sourceFilter = s;
+  ['srcBoth','srcPix','srcPex'].forEach(id => document.getElementById(id).classList.remove('active'));
+  el.classList.add('active');
+}
+function setOri(o, el) {
+  oriFilter = o;
+  ['oriAll','oriH','oriV'].forEach(id => document.getElementById(id).classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ── 검색 ──
+async function doSearch(append=false) {
+  const query = document.getElementById('q').value.trim();
+  const pixKey = localStorage.getItem('pixabay_key') || '';
+  const pexKey = localStorage.getItem('pexels_key') || '';
+
+  if(!query) { showError('검색어를 입력해주세요.'); return; }
+  if(!pixKey && !pexKey) {
+    showError('API 키가 없습니다. 우측 상단 "API 설정" 버튼을 눌러 키를 저장해주세요.');
+    return;
+  }
+
+  clearError();
+  if(!append) { page = 1; lastQuery = query; allResults = []; showSkeleton(); }
+  document.getElementById('loadMoreBtn').style.display = 'none';
+
+  const order = sortOrder === 'popular' ? 'popular' : 'latest';
+  const promises = [];
+
+  if(pixKey && sourceFilter !== 'pexels') {
+    if(mediaType !== 'video') promises.push(fetchPixPhoto(query, pixKey, order, page, oriFilter));
+    if(mediaType !== 'photo') promises.push(fetchPixVideo(query, pixKey, order, page));
+  }
+  if(pexKey && sourceFilter !== 'pixabay') {
+    if(mediaType !== 'video') promises.push(fetchPexPhoto(query, pexKey, order, page, oriFilter));
+    if(mediaType !== 'photo') promises.push(fetchPexVideo(query, pexKey, order, page, oriFilter));
+  }
+
+  const settled = await Promise.allSettled(promises);
+  const batch = [];
+  settled.forEach(r => {
+    if(r.status === 'fulfilled') batch.push(...r.value);
+    else console.warn(r.reason);
+  });
+
+  // 셔플
+  for(let i=batch.length-1;i>0;i--){ const j=Math.random()*(i+1)|0; [batch[i],batch[j]]=[batch[j],batch[i]]; }
+  allResults.push(...batch);
+
+  renderGallery(allResults, append);
+  if(batch.length >= 16) {
+    document.getElementById('loadMoreBtn').style.display = 'block';
+  }
+}
+
+function loadMore() {
+  page++;
+  doSearch(true);
+}
+
+// ── API 호출 ──
+async function fetchPixPhoto(q, key, order, pg, ori='all') {
+  const oriParam = ori === 'horizontal' ? '&orientation=horizontal' : ori === 'vertical' ? '&orientation=vertical' : '';
+  const r = await fetch(`https://pixabay.com/api/?key=${key}&q=${encodeURIComponent(q)}&image_type=photo&order=${order}&per_page=20&page=${pg}&lang=ko&safesearch=true${oriParam}`);
+  const d = await r.json();
+  if(d.error) throw new Error('Pixabay: '+d.error);
+  return (d.hits||[]).map(h=>({
+    src:'pixabay', type:'photo', id:'px_'+h.id,
+    thumb: h.webformatURL, url: h.pageURL,
+    w: h.webformatWidth, h: h.webformatHeight,
+    author: h.user, tags: h.tags,
+    likes: h.likes, dl: h.downloads
+  }));
+}
+async function fetchPixVideo(q, key, order, pg) {
+  const r = await fetch(`https://pixabay.com/api/videos/?key=${key}&q=${encodeURIComponent(q)}&order=${order}&per_page=12&page=${pg}&lang=ko`);
+  const d = await r.json();
+  if(d.error) throw new Error('Pixabay Video: '+d.error);
+  return (d.hits||[]).map(h=>({
+    src:'pixabay', type:'video', id:'pxv_'+h.id,
+    thumb: h.picture_id ? `https://i.vimeocdn.com/video/${h.picture_id}_295x166.jpg` : '',
+    videoUrl: h.videos?.tiny?.url || h.videos?.small?.url || '',
+    dlUrl: h.videos?.small?.url || h.videos?.medium?.url || h.videos?.tiny?.url || '',
+    url: `https://pixabay.com/videos/id-${h.id}/`,
+    w:295, h:166, author: h.user, tags: h.tags,
+    likes: h.likes, dl: h.downloads
+  }));
+}
+async function fetchPexPhoto(q, key, order, pg, ori='all') {
+  const oriParam = ori === 'horizontal' ? '&orientation=landscape' : ori === 'vertical' ? '&orientation=portrait' : '';
+  const r = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&per_page=20&page=${pg}${oriParam}`, {
+    headers: { Authorization: key }
+  });
+  if(!r.ok) throw new Error('Pexels Photo: '+r.status);
+  const d = await r.json();
+  return (d.photos||[]).map(h=>({
+    src:'pexels', type:'photo', id:'pe_'+h.id,
+    thumb: h.src?.medium, url: h.url,
+    w: h.width, h: h.height,
+    author: h.photographer, tags: h.alt||'',
+    likes:0, dl:0
+  }));
+}
+async function fetchPexVideo(q, key, order, pg, ori='all') {
+  const oriParam = ori === 'horizontal' ? '&orientation=landscape' : ori === 'vertical' ? '&orientation=portrait' : '';
+  const r = await fetch(`https://api.pexels.com/videos/search?query=${encodeURIComponent(q)}&per_page=12&page=${pg}${oriParam}`, {
+    headers: { Authorization: key }
+  });
+  if(!r.ok) throw new Error('Pexels Video: '+r.status);
+  const d = await r.json();
+  return (d.videos||[]).map(h=>{
+    const files = h.video_files || [];
+    const tiny = files.find(f=>f.quality==='hd' && f.width<=640) || files.find(f=>f.quality==='sd') || files[0];
+    const dl = files.find(f=>f.quality==='hd') || files[0];
+    return {
+      src:'pexels', type:'video', id:'pev_'+h.id,
+      thumb: h.image, url: h.url,
+      videoUrl: tiny?.link || '',
+      dlUrl: dl?.link || '',
+      w: h.width, h: h.height,
+      author: h.user?.name||'', tags:'',
+      likes:0, dl:0
+    };
+  });
+}
+
+// ── 렌더 ──
+function renderGallery(items, append=false) {
+  const g = document.getElementById('gallery');
+  const status = document.getElementById('statusBar');
+  const empty = document.getElementById('emptyState');
+
+  if(!append) g.innerHTML = '';
+  empty.style.display = 'none';
+
+  if(!items.length) {
+    empty.style.display = 'block';
+    empty.querySelector('.icon').textContent = '😶';
+    empty.querySelector('div:last-child').textContent = '';
+    empty.querySelector('div:nth-child(2)').textContent = '검색 결과가 없습니다.';
+    status.style.display = 'none';
+    return;
+  }
+
+  const photos = items.filter(x=>x.type==='photo').length;
+  const videos = items.filter(x=>x.type==='video').length;
+  const oriLabel = oriFilter === 'horizontal' ? ' · 수평' : oriFilter === 'vertical' ? ' · 수직' : '';
+  status.style.display = 'flex';
+  status.innerHTML = `<span class="cnt">${items.length}개</span> 결과 &nbsp;·&nbsp; 사진 ${photos}개 &nbsp;·&nbsp; 동영상 ${videos}개${oriLabel}`;
+
+  const newItems = append ? items.slice(items.length - (items.length % 32 || 32)) : items;
+  const startIdx = append ? (allResults.length - newItems.length) : 0;
+
+  (append ? newItems : items).forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'item';
+
+    const tagText = typeof item.tags === 'string'
+      ? item.tags.split(',').slice(0,3).map(t=>t.trim()).join(' · ')
+      : '';
+
+    const isVideo = item.type === 'video';
+
+    if(isVideo) {
+      // 비디오 아이템: video 태그 삽입, hover로 재생
+      const aspectRatio = (item.h && item.w) ? (item.h / item.w * 100).toFixed(1) : 56.25;
+      div.style.cursor = 'default';
+      div.innerHTML = `
+        <div style="position:relative;padding-top:${aspectRatio}%;background:#000;min-height:80px;">
+          ${item.thumb ? `<img src="${item.thumb}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" loading="lazy">` : ''}
+          ${item.videoUrl ? `<video src="${item.videoUrl}" muted loop playsinline preload="none" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 0.25s;"></video>` : ''}
+          <span class="badge b-${item.src}">${item.src==='pixabay'?'Pixabay':'Pexels'}</span>
+          <span class="badge-vid">VIDEO</span>
+          <div class="play-wrap"><div class="play-btn"><div class="play-tri"></div></div></div>
+          <div class="item-overlay">
+            <div class="item-author">${item.author||''}</div>
+            <div class="item-tags">${tagText}</div>
+            <div class="item-actions">
+              <a class="open-link" href="${item.url}" target="_blank" onclick="event.stopPropagation()">원본 →</a>
+              ${item.dlUrl ? `<button class="dl-btn" onclick="event.stopPropagation();downloadVideo('${item.dlUrl}','${item.id}')">⬇ 다운로드</button>` : ''}
+            </div>
+          </div>
+        </div>`;
+
+      if(item.videoUrl) {
+        const video = div.querySelector('video');
+        const img = div.querySelector('img');
+        const playWrap = div.querySelector('.play-wrap');
+        div.addEventListener('mouseenter', () => {
+          video.play().catch(()=>{});
+          video.style.opacity = '1';
+          if(img) img.style.opacity = '0';
+          if(playWrap) playWrap.style.display = 'none';
+        });
+        div.addEventListener('mouseleave', () => {
+          video.pause();
+          video.currentTime = 0;
+          video.style.opacity = '0';
+          if(img) img.style.opacity = '1';
+          if(playWrap) playWrap.style.display = 'flex';
+        });
+      }
+      div.addEventListener('click', () => window.open(item.url,'_blank'));
+
+    } else {
+      // 사진 아이템
+      div.onclick = () => window.open(item.url,'_blank');
+      div.innerHTML = `
+        ${item.thumb
+          ? `<img src="${item.thumb}" loading="lazy" alt="${tagText}" onerror="this.style.minHeight='100px'">`
+          : `<div style="height:120px;background:var(--surface2)"></div>`
+        }
+        <span class="badge b-${item.src}">${item.src==='pixabay'?'Pixabay':'Pexels'}</span>
+        <div class="item-overlay">
+          <div class="item-author">${item.author||''}</div>
+          <div class="item-tags">${tagText}</div>
+          <div class="item-actions">
+            ${item.likes ? `<span class="likes">♥ ${item.likes.toLocaleString()}</span>` : '<span></span>'}
+            <a class="open-link" href="${item.url}" target="_blank" onclick="event.stopPropagation()">원본 열기 →</a>
+          </div>
+        </div>`;
+    }
+    g.appendChild(div);
+  });
+}
+
+async function downloadVideo(url, id) {
+  const btn = event.target;
+  btn.textContent = '⏳ 받는 중...';
+  btn.classList.add('loading');
+  try {
+    const res = await fetch(url);
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${id}.mp4`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    btn.textContent = '✅ 완료';
+    setTimeout(()=>{ btn.textContent='⬇ 다운로드'; btn.classList.remove('loading'); }, 2000);
+  } catch(e) {
+    btn.textContent = '⬇ 다운로드';
+    btn.classList.remove('loading');
+    window.open(url,'_blank');
+  }
+}
+
+function showSkeleton() {
+  const g = document.getElementById('gallery');
+  g.innerHTML = '';
+  document.getElementById('statusBar').style.display = 'none';
+  document.getElementById('emptyState').style.display = 'none';
+  const heights = [160,220,140,190,170,240,130,200,180,160,210,150];
+  for(let i=0;i<12;i++){
+    g.innerHTML += `<div class="skel" style="height:${heights[i%heights.length]}px"></div>`;
+  }
+}
+function showError(msg) {
+  const e = document.getElementById('errorBox');
+  e.textContent = '⚠ '+msg; e.style.display='block';
+  document.getElementById('gallery').innerHTML='';
+  document.getElementById('emptyState').style.display='none';
+}
+function clearError() {
+  document.getElementById('errorBox').style.display='none';
+}
+</script>
+</body>
+</html>
